@@ -8,7 +8,8 @@ import {
   Star, 
   Trash2, 
   Database,
-  Cloud
+  Cloud,
+  LayoutDashboard
 } from 'lucide-react';
 
 const Sidebar = ({ onCreateFolderClick }) => {
@@ -80,6 +81,13 @@ const Sidebar = ({ onCreateFolderClick }) => {
       </div>
 
       <ul className="sidebar-nav">
+        <li 
+          className={`sidebar-nav-item ${currentTab === 'dashboard' ? 'active' : ''}`}
+          onClick={() => selectTab('dashboard')}
+        >
+          <LayoutDashboard size={18} />
+          <span>Dashboard</span>
+        </li>
         <li 
           className={`sidebar-nav-item ${currentTab === 'mydrive' ? 'active' : ''}`}
           onClick={() => selectTab('mydrive')}

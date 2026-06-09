@@ -11,9 +11,12 @@ export const DriveProvider = ({ children }) => {
   const [folders, setFolders] = useState([]);
   const [files, setFiles] = useState([]);
   const [path, setPath] = useState([]);
-  const [currentTab, setCurrentTab] = useState('mydrive'); // 'mydrive', 'starred', 'trash'
+  const [currentTab, setCurrentTab] = useState('dashboard'); // 'dashboard', 'mydrive', 'starred', 'trash'
   const [searchQuery, setSearchQuery] = useState('');
   const [storageUsage, setStorageUsage] = useState(0);
+  const [storageBreakdown, setStorageBreakdown] = useState({ images: 0, videos: 0, audio: 0, documents: 0, others: 0 });
+  const [stats, setStats] = useState({ totalFolders: 0, totalFiles: 0, starredItems: 0 });
+  const [recentFiles, setRecentFiles] = useState([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -55,6 +58,7 @@ export const DriveProvider = ({ children }) => {
   const fetchStorageUsage = async () => {
     if (!token) return;
     try {
+      // 1. Fetch general usage
       const response = await fetch(`${FILES_API}/storage-usage`, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -64,8 +68,31 @@ export const DriveProvider = ({ children }) => {
         const data = await response.json();
         setStorageUsage(data.totalSize || 0);
       }
+
+      // 2. Fetch breakdown & stats
+      const breakdownRes = await fetch(`${FILES_API}/storage-breakdown`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (breakdownRes.ok) {
+        const data = await breakdownRes.json();
+        setStorageBreakdown(data.breakdown || { images: 0, videos: 0, audio: 0, documents: 0, others: 0 });
+        setStats(data.stats || { totalFolders: 0, totalFiles: 0, starredItems: 0 });
+      }
+
+      // 3. Fetch recent files
+      const recentRes = await fetch(`${FILES_API}/recent`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (recentRes.ok) {
+        const data = await recentRes.json();
+        setRecentFiles(data || []);
+      }
     } catch (err) {
-      console.error('Error fetching storage usage:', err);
+      console.error('Error fetching storage usage & dashboard stats:', err);
     }
   };
 
@@ -352,6 +379,9 @@ export const DriveProvider = ({ children }) => {
       currentTab,
       searchQuery,
       storageUsage,
+      storageBreakdown,
+      stats,
+      recentFiles,
       loading,
       uploading,
       changeFolder,

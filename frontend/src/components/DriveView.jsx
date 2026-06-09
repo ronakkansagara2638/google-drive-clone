@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useDrive } from '../context/DriveContext';
+import { useAuth } from '../context/AuthContext';
 import { 
   Folder, 
   FileText, 
@@ -19,10 +20,12 @@ import {
   Edit2, 
   RotateCcw,
   UploadCloud,
-  Home
+  Home,
+  HardDrive
 } from 'lucide-react';
 
 const DriveView = ({ onRenameClick }) => {
+  const { user } = useAuth();
   const {
     folders,
     files,
@@ -38,7 +41,11 @@ const DriveView = ({ onRenameClick }) => {
     trashFile,
     deleteFolderPermanently,
     deleteFilePermanently,
-    downloadFile
+    downloadFile,
+    storageUsage,
+    storageBreakdown,
+    stats,
+    recentFiles
   } = useDrive();
 
   const [activeMenu, setActiveMenu] = useState({ type: null, id: null });
@@ -114,6 +121,134 @@ const DriveView = ({ onRenameClick }) => {
       }
     }
   };
+
+  const hasContent = folders.length > 0 || files.length > 0;
+
+  if (currentTab === 'dashboard' && !searchQuery) {
+    const LIMIT = 5 * 1024 * 1024 * 1024; // 5 GB
+    const breakdownPercent = (val) => {
+      return LIMIT > 0 ? (val / LIMIT) * 100 : 0;
+    };
+
+    return (
+      <div className="drive-content glass-panel">
+        <div className="dashboard-header">
+          <h2 className="dashboard-title">Welcome back, {user?.name || 'User'}!</h2>
+          <p className="dashboard-subtitle">Manage, secure, and organize your files seamlessly</p>
+        </div>
+
+        {/* Stats Grid */}
+        <div className="stats-grid">
+          <div className="stat-card">
+            <div className="stat-card-icon" style={{ color: '#fbbf24', background: 'rgba(251, 191, 36, 0.1)' }}>
+              <Folder size={24} />
+            </div>
+            <div className="stat-card-info">
+              <span className="stat-card-number">{stats.totalFolders || 0}</span>
+              <span className="stat-card-label">Folders Created</span>
+            </div>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-card-icon" style={{ color: '#3b82f6', background: 'rgba(59, 130, 246, 0.1)' }}>
+              <File size={24} />
+            </div>
+            <div className="stat-card-info">
+              <span className="stat-card-number">{stats.totalFiles || 0}</span>
+              <span className="stat-card-label">Files Uploaded</span>
+            </div>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-card-icon" style={{ color: '#ef4444', background: 'rgba(239, 68, 68, 0.1)' }}>
+              <Star size={24} fill="#ef4444" style={{ color: '#ef4444' }} />
+            </div>
+            <div className="stat-card-info">
+              <span className="stat-card-number">{stats.starredItems || 0}</span>
+              <span className="stat-card-label">Starred Items</span>
+            </div>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-card-icon" style={{ color: '#10b981', background: 'rgba(16, 185, 129, 0.1)' }}>
+              <HardDrive size={24} />
+            </div>
+            <div className="stat-card-info">
+              <span className="stat-card-number">{formatSize(storageUsage)}</span>
+              <span className="stat-card-label">Storage Used</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Storage Breakdown */}
+        <div className="breakdown-card">
+          <h4 className="section-title" style={{ marginBottom: '8px' }}>Storage Usage Breakdown</h4>
+          <div className="breakdown-progress-multi">
+            <div className="breakdown-segment segment-images" style={{ width: `${breakdownPercent(storageBreakdown.images)}%` }} title={`Images: ${formatSize(storageBreakdown.images)}`}></div>
+            <div className="breakdown-segment segment-videos" style={{ width: `${breakdownPercent(storageBreakdown.videos)}%` }} title={`Videos: ${formatSize(storageBreakdown.videos)}`}></div>
+            <div className="breakdown-segment segment-audio" style={{ width: `${breakdownPercent(storageBreakdown.audio)}%` }} title={`Audio: ${formatSize(storageBreakdown.audio)}`}></div>
+            <div className="breakdown-segment segment-docs" style={{ width: `${breakdownPercent(storageBreakdown.documents)}%` }} title={`Documents: ${formatSize(storageBreakdown.documents)}`}></div>
+            <div className="breakdown-segment segment-others" style={{ width: `${breakdownPercent(storageBreakdown.others)}%` }} title={`Others: ${formatSize(storageBreakdown.others)}`}></div>
+          </div>
+          <div className="breakdown-legend">
+            <div className="legend-item">
+              <div className="legend-dot segment-images"></div>
+              <span>Images ({formatSize(storageBreakdown.images)})</span>
+            </div>
+            <div className="legend-item">
+              <div className="legend-dot segment-videos"></div>
+              <span>Videos ({formatSize(storageBreakdown.videos)})</span>
+            </div>
+            <div className="legend-item">
+              <div className="legend-dot segment-audio"></div>
+              <span>Audio ({formatSize(storageBreakdown.audio)})</span>
+            </div>
+            <div className="legend-item">
+              <div className="legend-dot segment-docs"></div>
+              <span>Documents ({formatSize(storageBreakdown.documents)})</span>
+            </div>
+            <div className="legend-item">
+              <div className="legend-dot segment-others"></div>
+              <span>Others ({formatSize(storageBreakdown.others)})</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Recent Files */}
+        <div>
+          <h4 className="section-title">Recent Uploads</h4>
+          {recentFiles.length === 0 ? (
+            <div className="empty-state" style={{ padding: '30px 0' }}>
+              <File size={36} style={{ marginBottom: '10px' }} />
+              <p>No files uploaded yet. Navigate to "My Drive" to start uploading files!</p>
+            </div>
+          ) : (
+            <div className="recent-grid">
+              {recentFiles.map(file => (
+                <div key={file._id} className="recent-card">
+                  <div className="recent-card-header">
+                    {getFileIcon(file.mimeType)}
+                    <button 
+                      className="options-btn"
+                      onClick={() => downloadFile(file._id, file.name)}
+                      title="Download File"
+                    >
+                      <Download size={14} />
+                    </button>
+                  </div>
+                  <div className="recent-card-title" title={file.name}>{file.name}</div>
+                  <div className="recent-card-meta">
+                    <span>{formatSize(file.size)}</span>
+                    <span>{formatDate(file.updatedAt)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   const hasContent = folders.length > 0 || files.length > 0;
 

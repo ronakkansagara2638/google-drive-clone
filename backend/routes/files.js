@@ -86,6 +86,18 @@ router.get('/download/:id', auth, async (req, res) => {
   }
 });
 
+// Get 4 most recently modified files
+router.get('/recent', auth, async (req, res) => {
+  try {
+    const files = await File.find({ owner: req.user._id, isTrashed: false })
+      .sort({ updatedAt: -1 })
+      .limit(4);
+    res.json(files);
+  } catch (error) {
+    res.status(500).json({ message: 'Server error retrieving recent files.', error: error.message });
+  }
+});
+
 // Get total storage usage
 router.get('/storage-usage', auth, async (req, res) => {
   try {
@@ -94,6 +106,54 @@ router.get('/storage-usage', auth, async (req, res) => {
     res.json({ totalSize });
   } catch (error) {
     res.status(500).json({ message: 'Server error calculating storage usage.', error: error.message });
+  }
+});
+
+// Get storage breakdown by category and general stats
+router.get('/storage-breakdown', auth, async (req, res) => {
+  try {
+    const files = await File.find({ owner: req.user._id });
+    
+    let images = 0;
+    let videos = 0;
+    let audio = 0;
+    let documents = 0;
+    let others = 0;
+
+    files.forEach(file => {
+      const mime = file.mimeType.toLowerCase();
+      if (mime.startsWith('image/')) {
+        images += file.size;
+      } else if (mime.startsWith('video/')) {
+        videos += file.size;
+      } else if (mime.startsWith('audio/')) {
+        audio += file.size;
+      } else if (
+        mime.includes('pdf') || 
+        mime.includes('text') || 
+        mime.includes('document') || 
+        mime.includes('sheet') || 
+        mime.includes('excel') || 
+        mime.includes('word') || 
+        mime.includes('presentation') ||
+        mime.includes('powerpoint')
+      ) {
+        documents += file.size;
+      } else {
+        others += file.size;
+      }
+    });
+
+    const totalFolders = await Folder.countDocuments({ owner: req.user._id, isTrashed: false });
+    const totalFiles = files.filter(f => !f.isTrashed).length;
+    const starredItems = files.filter(f => f.isStarred && !f.isTrashed).length + await Folder.countDocuments({ owner: req.user._id, isStarred: true, isTrashed: false });
+
+    res.json({
+      breakdown: { images, videos, audio, documents, others },
+      stats: { totalFolders, totalFiles, starredItems }
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error calculating storage breakdown.', error: error.message });
   }
 });
 
